@@ -39,24 +39,13 @@ class ScanEngine:
 
         for scanner in active_scanners:
             findings = scanner.scan(target_path)
-            scanner_results[scanner.name] = findings
-            all_findings.extend(findings)
+            # Filter by severity
+            filtered = [f for f in findings if f.severity >= min_severity]
+            scanner_results[scanner.name] = filtered
+            all_findings.extend(filtered)
 
-        # Filter by severity
-        severity_order = {
-            Severity.CRITICAL: 0,
-            Severity.HIGH: 1,
-            Severity.MEDIUM: 2,
-            Severity.LOW: 3,
-            Severity.INFO: 4,
-        }
-        min_order = severity_order[min_severity]
-        all_findings = [
-            f for f in all_findings if severity_order[f.severity] <= min_order
-        ]
-
-        # Sort by severity
-        all_findings.sort(key=lambda f: f.severity)
+        # Sort by severity (CRITICAL first)
+        all_findings.sort(key=lambda f: f.severity, reverse=True)
 
         end_time = datetime.now()
 
