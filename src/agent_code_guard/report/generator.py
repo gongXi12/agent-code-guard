@@ -11,7 +11,7 @@ class ReportGenerator:
     def __init__(self, template_dir: Path | None = None):
         if template_dir is None:
             template_dir = Path(__file__).parent / "templates"
-        self.env = Environment(loader=FileSystemLoader(str(template_dir)))
+        self.env = Environment(loader=FileSystemLoader(str(template_dir)), autoescape=True)
 
     def generate(self, result: ScanResult, output_path: Path) -> None:
         """Generate HTML report from scan result."""
