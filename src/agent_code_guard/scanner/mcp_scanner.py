@@ -7,7 +7,7 @@ import yaml
 from agent_code_guard.models import Finding, Severity
 from agent_code_guard.scanner.base import BaseScanner
 
-# Project root is 4 levels up from this file: scanner/mcp_scanner.py -> scanner -> agent_code_guard -> src -> project_root
+# Project root is 4 levels up from this file
 _PROJECT_ROOT = Path(__file__).resolve().parents[3]
 _DEFAULT_RULES_PATH = _PROJECT_ROOT / "rules" / "mcp.yaml"
 
@@ -16,9 +16,6 @@ class McpScanner(BaseScanner):
     """Scans MCP configuration files for hardcoded secrets."""
 
     MCP_FILES = [".mcp.json", "mcp_config.json", "claude_desktop_config.json"]
-    SECRET_PATTERN = re.compile(
-        r'(ghp_[A-Za-z0-9]{36}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xoxb-[0-9]+-[0-9]+-[A-Za-z0-9]+)'
-    )
 
     def __init__(self, rules_path: Path | None = None):
         if rules_path is None:
@@ -36,33 +33,39 @@ class McpScanner(BaseScanner):
 
     def scan(self, target_path: Path) -> list[Finding]:
         findings = []
-        scanned = set()
+        scanned: set[str] = set()
+        target_path = Path(target_path).resolve()
 
         # Scan known MCP config filenames
         for mcp_file in self.MCP_FILES:
             for config_path in target_path.rglob(mcp_file):
-                if config_path.is_file() and config_path not in scanned:
-                    scanned.add(config_path)
-                    findings.extend(self._scan_config(config_path))
+                resolved = str(config_path.resolve())
+                if config_path.is_file() and resolved not in scanned:
+                    scanned.add(resolved)
+                    findings.extend(self._scan_config(config_path, target_path))
 
         # Also scan any JSON file containing mcpServers
         for json_path in target_path.rglob("*.json"):
-            if json_path in scanned:
+            resolved = str(json_path.resolve())
+            if resolved in scanned:
                 continue
             try:
                 content = json_path.read_text(encoding="utf-8")
                 config = json.loads(content)
                 if isinstance(config, dict) and "mcpServers" in config:
-                    scanned.add(json_path)
-                    findings.extend(self._scan_config(json_path))
+                    scanned.add(resolved)
+                    findings.extend(self._scan_config(json_path, target_path))
             except Exception:
                 continue
 
         return findings
 
-    def _scan_config(self, config_path: Path) -> list[Finding]:
+    def _scan_config(self, config_path: Path, target_path: Path) -> list[Finding]:
         findings = []
         try:
+            # Skip files larger than 1MB
+            if config_path.stat().st_size > 1_000_000:
+                return findings
             content = config_path.read_text(encoding="utf-8")
             config = json.loads(content)
         except Exception:
@@ -70,6 +73,8 @@ class McpScanner(BaseScanner):
 
         if "mcpServers" not in config:
             return findings
+
+        rel_path = str(config_path.relative_to(target_path))
 
         for server_name, server_config in config["mcpServers"].items():
             if "env" not in server_config:
@@ -83,22 +88,33 @@ class McpScanner(BaseScanner):
                 if env_value.startswith("$") or env_value.startswith("${"):
                     continue
 
-                if self.SECRET_PATTERN.search(env_value):
-                    findings.append(
-                        Finding(
-                            id=f"MCP-{config_path.name}-{server_name}-{env_key}",
-                            scanner=self.name,
-                            severity=Severity(self.rules[0]["severity"]),
-                            title=self.rules[0]["name"],
-                            description=self.rules[0]["description"],
-                            file_path=str(config_path),
-                            line_number=0,
-                            code_snippet=f'{env_key}="{env_value}"',
-                            recommendation=self.rules[0]["recommendation"],
-                            llm_analysis=None,
-                            confidence=0.95,
-                            rule_id=self.rules[0]["id"],
+                # Find line number by searching for the value in content
+                line_number = 0
+                for i, line in enumerate(content.splitlines(), 1):
+                    if env_value in line:
+                        line_number = i
+                        break
+
+                # Check against each rule's pattern
+                for rule in self.rules:
+                    pattern = rule.get("pattern")
+                    if pattern and re.search(pattern, env_value):
+                        findings.append(
+                            Finding(
+                                id=f"{rule['id']}-{rel_path}-{server_name}-{env_key}",
+                                scanner=self.name,
+                                severity=Severity(rule["severity"]),
+                                title=rule["name"],
+                                description=rule["description"],
+                                file_path=str(config_path),
+                                line_number=line_number,
+                                code_snippet=f'{env_key}="{env_value}"',
+                                recommendation=rule["recommendation"],
+                                llm_analysis=None,
+                                confidence=0.95,
+                                rule_id=rule["id"],
+                            )
                         )
-                    )
+                        break  # Only match first rule per value
 
         return findings

@@ -2,12 +2,7 @@
 rules:
   - id: MCP-001
     name: Hardcoded Secret in MCP Config
-    description: "MCP configuration contains hardcoded secret instead of environment variable reference"
+    pattern: '(ghp_[A-Za-z0-9]{36}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xoxb-[0-9]+-[0-9]+-[A-Za-z0-9]+)'
     severity: critical
+    description: "MCP configuration contains hardcoded secret instead of environment variable reference"
     recommendation: "Use environment variable reference (e.g., $GITHUB_TOKEN) instead of hardcoded value"
-
-  - id: MCP-002
-    name: Sensitive Command Argument
-    description: "MCP server command contains sensitive information in arguments"
-    severity: high
-    recommendation: "Move sensitive values to environment variables"
