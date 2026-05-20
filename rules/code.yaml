@@ -1,0 +1,24 @@
+rules:
+  - id: CODE-001
+    name: SQL Injection
+    description: "Possible SQL injection via string formatting"
+    severity: critical
+    recommendation: "Use parameterized queries instead of string formatting"
+
+  - id: CODE-002
+    name: Command Injection
+    description: "Possible command injection via os.system or subprocess with shell=True"
+    severity: critical
+    recommendation: "Use subprocess.run with shell=False and pass arguments as list"
+
+  - id: CODE-003
+    name: XSS Vulnerability
+    description: "Possible XSS vulnerability via innerHTML or unescaped output"
+    severity: high
+    recommendation: "Use proper HTML escaping or template engine auto-escaping"
+
+  - id: CODE-004
+    name: Hardcoded Credentials
+    description: "Hardcoded password or credentials detected"
+    severity: high
+    recommendation: "Use environment variables or a secrets manager"
