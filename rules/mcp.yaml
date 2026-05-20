@@ -1,0 +1,13 @@
+# rules/mcp.yaml
+rules:
+  - id: MCP-001
+    name: Hardcoded Secret in MCP Config
+    description: "MCP configuration contains hardcoded secret instead of environment variable reference"
+    severity: critical
+    recommendation: "Use environment variable reference (e.g., $GITHUB_TOKEN) instead of hardcoded value"
+
+  - id: MCP-002
+    name: Sensitive Command Argument
+    description: "MCP server command contains sensitive information in arguments"
+    severity: high
+    recommendation: "Move sensitive values to environment variables"
