@@ -48,6 +48,5 @@ jobs:
     scanner = GitHubScanner(rules_path=Path("rules/github.yaml"))
     findings = scanner.scan(tmp_path)
 
-    # Should only find unpinned checkout action
-    assert len(findings) == 1
-    assert findings[0].rule_id == "GH-003"
+    # Official actions (actions/*) are trusted and skipped
+    assert len(findings) == 0

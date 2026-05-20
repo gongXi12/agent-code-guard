@@ -106,6 +106,10 @@ class GitHubScanner(BaseScanner):
                 action_name = match.group(1)
                 version = match.group(2)
 
+                # Skip official GitHub actions (they're trusted)
+                if action_name.startswith("actions/"):
+                    continue
+
                 # Check if pinned to SHA (40 char hex)
                 if not re.match(r'^[a-f0-9]{40}$', version):
                     rule = self.rules["GH-003"]

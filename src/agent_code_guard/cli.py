@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 
 import click
@@ -9,6 +10,49 @@ from agent_code_guard.scanner.mcp_scanner import McpScanner
 from agent_code_guard.scanner.github_scanner import GitHubScanner
 from agent_code_guard.scanner.code_scanner import CodeScanner
 from agent_code_guard.report.generator import ReportGenerator
+
+
+def _get_llm_provider(llm: str, api_key: str):
+    """Get LLM provider based on CLI options."""
+    if llm == "claude":
+        from agent_code_guard.llm.claude import ClaudeProvider
+        return ClaudeProvider(api_key=api_key)
+    elif llm == "openai":
+        from agent_code_guard.llm.openai import OpenAIProvider
+        return OpenAIProvider(api_key=api_key)
+    elif llm == "ollama":
+        from agent_code_guard.llm.ollama import OllamaProvider
+        return OllamaProvider()
+    return None
+
+
+def _run_llm_analysis(findings, provider, quiet=False):
+    """Run LLM analysis on low-confidence findings."""
+    if not provider:
+        return
+
+    async def analyze():
+        if not await provider.is_available():
+            if not quiet:
+                click.echo("Warning: LLM provider is not available, skipping analysis")
+            return
+
+        low_confidence = [f for f in findings if f.confidence < 0.8]
+        if not low_confidence:
+            return
+
+        if not quiet:
+            click.echo(f"Running LLM analysis on {len(low_confidence)} low-confidence findings...")
+
+        for finding in low_confidence:
+            try:
+                analysis = await provider.analyze(finding, finding.code_snippet)
+                finding.llm_analysis = analysis
+            except Exception as e:
+                if not quiet:
+                    click.echo(f"Warning: LLM analysis failed for {finding.id}: {e}")
+
+    asyncio.run(analyze())
 
 
 @click.group()
@@ -28,10 +72,6 @@ def main():
 @click.option("--quiet", "-q", is_flag=True, help="Quiet mode - only output results")
 def scan(target, output, output_format, scanners, min_severity, llm, api_key, quiet):
     """Scan a directory for security issues."""
-    # LLM integration not yet implemented
-    if llm or api_key:
-        raise click.ClickException("LLM integration is not yet implemented. Coming in a future version.")
-
     target_path = Path(target)
 
     if not quiet:
@@ -58,6 +98,14 @@ def scan(target, output, output_format, scanners, min_severity, llm, api_key, qu
         scanners=scanner_list,
         min_severity=Severity(min_severity),
     )
+
+    # Run LLM analysis if configured
+    if llm and api_key:
+        provider = _get_llm_provider(llm, api_key)
+        _run_llm_analysis(result.findings, provider, quiet)
+    elif llm and not api_key:
+        if not quiet:
+            click.echo("Warning: --llm requires --api-key to enable LLM analysis")
 
     # Output results
     if not quiet:
