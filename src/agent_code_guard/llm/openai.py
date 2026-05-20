@@ -1,5 +1,6 @@
 import httpx
 
+from agent_code_guard.llm.claude import _build_prompt
 from agent_code_guard.llm.provider import LLMProvider
 from agent_code_guard.models import Finding
 
@@ -14,24 +15,9 @@ class OpenAIProvider(LLMProvider):
 
     async def analyze(self, finding: Finding, context: str) -> str:
         """Analyze a finding using OpenAI API."""
-        prompt = f"""Analyze this security finding and determine if it's a true positive:
+        prompt = _build_prompt(finding, context)
 
-Title: {finding.title}
-Description: {finding.description}
-File: {finding.file_path}:{finding.line_number}
-Code: {finding.code_snippet}
-Current confidence: {finding.confidence}
-
-Context:
-{context}
-
-Please provide:
-1. Is this a true positive? (yes/no/maybe)
-2. Risk assessment (critical/high/medium/low)
-3. Specific fix recommendation
-4. Any additional context or caveats"""
-
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.post(
                 self.base_url,
                 headers={
