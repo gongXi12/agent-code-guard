@@ -28,6 +28,10 @@ def main():
 @click.option("--quiet", "-q", is_flag=True, help="Quiet mode - only output results")
 def scan(target, output, output_format, scanners, min_severity, llm, api_key, quiet):
     """Scan a directory for security issues."""
+    # LLM integration not yet implemented
+    if llm or api_key:
+        raise click.ClickException("LLM integration is not yet implemented. Coming in a future version.")
+
     target_path = Path(target)
 
     if not quiet:
@@ -52,7 +56,7 @@ def scan(target, output, output_format, scanners, min_severity, llm, api_key, qu
     result = engine.scan(
         target_path,
         scanners=scanner_list,
-        min_severity=Severity[min_severity.upper()],
+        min_severity=Severity(min_severity),
     )
 
     # Output results
