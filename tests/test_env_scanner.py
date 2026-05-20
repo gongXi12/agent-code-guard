@@ -39,3 +39,19 @@ def test_env_scanner_returns_empty_for_clean_dir(tmp_path):
     scanner = EnvScanner(rules_path=PROJECT_ROOT / "rules" / "secrets.yaml")
     findings = scanner.scan(tmp_path)
     assert len(findings) == 0
+
+
+def test_env_scanner_finds_secrets_in_code_files(tmp_path):
+    # Create a Python file with hardcoded secret
+    (tmp_path / "config.py").write_text(
+        'API_KEY = "sk-proj-1234567890abcdef1234567890"\n'
+        'NORMAL = "safe_value"\n'
+    )
+
+    scanner = EnvScanner(rules_path=PROJECT_ROOT / "rules" / "secrets.yaml")
+    findings = scanner.scan(tmp_path)
+
+    # Should find the OpenAI key
+    openai_findings = [f for f in findings if f.rule_id == "SECRET-002"]
+    assert len(openai_findings) == 1
+    assert "sk-proj-" in openai_findings[0].code_snippet
