@@ -1,0 +1,13 @@
+name: Dangerous Workflow
+on:
+  pull_request_target:
+
+permissions: write-all
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: some-org/some-action@main
+      - run: echo "deploying"

@@ -1,0 +1,18 @@
+rules:
+  - id: GH-001
+    name: Excessive Permissions
+    description: "Workflow uses 'write-all' permissions instead of specific permissions"
+    severity: high
+    recommendation: "Specify only the permissions needed (e.g., permissions: contents: read)"
+
+  - id: GH-002
+    name: Pull Request Target Trigger
+    description: "Workflow uses 'pull_request_target' which can be exploited by malicious PRs"
+    severity: critical
+    recommendation: "Use 'pull_request' instead, or ensure the workflow doesn't check out PR code"
+
+  - id: GH-003
+    name: Unpinned Action Version
+    description: "Third-party action is not pinned to a specific version"
+    severity: medium
+    recommendation: "Pin action to a specific SHA (e.g., actions/checkout@abc123)"
