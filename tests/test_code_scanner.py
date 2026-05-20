@@ -28,6 +28,15 @@ def test_code_scanner_finds_hardcoded_credentials():
     assert len(cred_findings) >= 1
 
 
+def test_code_scanner_finds_xss():
+    scanner = CodeScanner(rules_path=Path("rules/code.yaml"))
+    findings = scanner.scan(Path("tests/fixtures"))
+
+    xss_findings = [f for f in findings if f.rule_id == "CODE-003"]
+    assert len(xss_findings) >= 1
+    assert xss_findings[0].severity.value == "high"
+
+
 def test_code_scanner_skips_safe_code(tmp_path):
     safe_code = '''
 import subprocess

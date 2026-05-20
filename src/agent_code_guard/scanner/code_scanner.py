@@ -14,29 +14,45 @@ _DEFAULT_RULES_PATH = _PROJECT_ROOT / "rules" / "code.yaml"
 class CodeScanner(BaseScanner):
     """Scans Python code for security vulnerabilities using regex patterns."""
 
-    SQL_INJECTION_PATTERNS = [
-        re.compile(r'f["\'].*SELECT.*FROM.*{'),
-        re.compile(r'f["\'].*INSERT.*INTO.*{'),
-        re.compile(r'f["\'].*UPDATE.*SET.*{'),
-        re.compile(r'f["\'].*DELETE.*FROM.*{'),
-        re.compile(r'["\'].*SELECT.*["\'].*\+.*'),
-    ]
-
-    CMD_INJECTION_PATTERNS = [
-        re.compile(r'os\.system\(.*f["\']'),
-        re.compile(r'os\.system\(.*\+'),
-        re.compile(r'subprocess\.call\(.*shell\s*=\s*True'),
-        re.compile(r'subprocess\.run\(.*shell\s*=\s*True'),
-    ]
-
-    XSS_PATTERNS = [
-        re.compile(r'innerHTML'),
-        re.compile(r'dangerouslySetInnerHTML'),
-    ]
-
-    HARDCODED_CRED_PATTERNS = [
-        re.compile(r'(?i)(password|passwd|pwd)\s*=\s*["\'][^"\']{8,}["\']'),
-        re.compile(r'(?i)(secret|token)\s*=\s*["\'][^"\']{16,}["\']'),
+    # Pattern groups: (patterns, rule_id, confidence)
+    RULE_CONFIGS = [
+        (
+            [
+                re.compile(r'f["\'].*SELECT.*FROM.*{'),
+                re.compile(r'f["\'].*INSERT.*INTO.*{'),
+                re.compile(r'f["\'].*UPDATE.*SET.*{'),
+                re.compile(r'f["\'].*DELETE.*FROM.*{'),
+                re.compile(r'["\'].*SELECT.*["\'].*\+.*'),
+            ],
+            "CODE-001",
+            0.85,
+        ),
+        (
+            [
+                re.compile(r'os\.system\(.*f["\']'),
+                re.compile(r'os\.system\(.*\+'),
+                re.compile(r'subprocess\.call\(.*shell\s*=\s*True'),
+                re.compile(r'subprocess\.run\(.*shell\s*=\s*True'),
+            ],
+            "CODE-002",
+            0.85,
+        ),
+        (
+            [
+                re.compile(r'innerHTML'),
+                re.compile(r'dangerouslySetInnerHTML'),
+            ],
+            "CODE-003",
+            0.80,
+        ),
+        (
+            [
+                re.compile(r'(?i)(password|passwd|pwd)\s*=\s*["\'][^"\']{8,}["\']'),
+                re.compile(r'(?i)(secret|token)\s*=\s*["\'][^"\']{16,}["\']'),
+            ],
+            "CODE-004",
+            0.90,
+        ),
     ]
 
     def __init__(self, rules_path: Path | None = None):
@@ -76,92 +92,26 @@ class CodeScanner(BaseScanner):
         rel_path = str(file_path.relative_to(target_path))
 
         for i, line in enumerate(lines, 1):
-            # SQL injection
-            for pattern in self.SQL_INJECTION_PATTERNS:
-                if pattern.search(line):
-                    rule = self.rules["CODE-001"]
-                    findings.append(
-                        Finding(
-                            id=f"CODE-001-{rel_path}-{i}",
-                            scanner=self.name,
-                            severity=Severity(rule["severity"]),
-                            title=rule["name"],
-                            description=rule["description"],
-                            file_path=str(file_path),
-                            line_number=i,
-                            code_snippet=line.strip(),
-                            recommendation=rule["recommendation"],
-                            llm_analysis=None,
-                            confidence=0.85,
-                            rule_id="CODE-001",
+            for patterns, rule_id, confidence in self.RULE_CONFIGS:
+                for pattern in patterns:
+                    if pattern.search(line):
+                        rule = self.rules[rule_id]
+                        findings.append(
+                            Finding(
+                                id=f"{rule_id}-{rel_path}-{i}",
+                                scanner=self.name,
+                                severity=Severity(rule["severity"]),
+                                title=rule["name"],
+                                description=rule["description"],
+                                file_path=str(file_path),
+                                line_number=i,
+                                code_snippet=line.strip(),
+                                recommendation=rule["recommendation"],
+                                llm_analysis=None,
+                                confidence=confidence,
+                                rule_id=rule_id,
+                            )
                         )
-                    )
-                    break
-
-            # Command injection
-            for pattern in self.CMD_INJECTION_PATTERNS:
-                if pattern.search(line):
-                    rule = self.rules["CODE-002"]
-                    findings.append(
-                        Finding(
-                            id=f"CODE-002-{rel_path}-{i}",
-                            scanner=self.name,
-                            severity=Severity(rule["severity"]),
-                            title=rule["name"],
-                            description=rule["description"],
-                            file_path=str(file_path),
-                            line_number=i,
-                            code_snippet=line.strip(),
-                            recommendation=rule["recommendation"],
-                            llm_analysis=None,
-                            confidence=0.85,
-                            rule_id="CODE-002",
-                        )
-                    )
-                    break
-
-            # XSS
-            for pattern in self.XSS_PATTERNS:
-                if pattern.search(line):
-                    rule = self.rules["CODE-003"]
-                    findings.append(
-                        Finding(
-                            id=f"CODE-003-{rel_path}-{i}",
-                            scanner=self.name,
-                            severity=Severity(rule["severity"]),
-                            title=rule["name"],
-                            description=rule["description"],
-                            file_path=str(file_path),
-                            line_number=i,
-                            code_snippet=line.strip(),
-                            recommendation=rule["recommendation"],
-                            llm_analysis=None,
-                            confidence=0.8,
-                            rule_id="CODE-003",
-                        )
-                    )
-                    break
-
-            # Hardcoded credentials
-            for pattern in self.HARDCODED_CRED_PATTERNS:
-                if pattern.search(line):
-                    rule = self.rules["CODE-004"]
-                    findings.append(
-                        Finding(
-                            id=f"CODE-004-{rel_path}-{i}",
-                            scanner=self.name,
-                            severity=Severity(rule["severity"]),
-                            title=rule["name"],
-                            description=rule["description"],
-                            file_path=str(file_path),
-                            line_number=i,
-                            code_snippet=line.strip(),
-                            recommendation=rule["recommendation"],
-                            llm_analysis=None,
-                            confidence=0.9,
-                            rule_id="CODE-004",
-                        )
-                    )
-                    break
+                        break  # Only one rule per line
 
         return findings
